@@ -7,13 +7,17 @@ import * as fs from "node:fs";
 const IN_DIR = "/input";
 const OUT_DIR = "/output";
 
-function longestPalindromeLength(s) {
+const EMPTY_LINE = "";
+
+// Manacher; s must not be empty. Handles both odd and even radii in one pass
+// per parity by keeping d1[i] (odd radius) and d2[i] (even radius).
+function longestPalindromeLength(s: string): number {
   const n = s.length;
   if (n === 0) return 0;
-  // Manacher: d1[i] = odd radius at i, d2[i] = even radius at i.
+
   let maxLen = 1;
 
-  // Odd-length palindromes.
+  // Odd-length palindromes: d1[i] = radius (>=1) of the palindrome centered at i.
   const d1 = new Int32Array(n);
   let l = 0;
   let r = -1;
@@ -29,7 +33,7 @@ function longestPalindromeLength(s) {
     if (len > maxLen) maxLen = len;
   }
 
-  // Even-length palindromes.
+  // Even-length palindromes: d2[i] = radius (>=0) centered between i-1 and i.
   const d2 = new Int32Array(n);
   l = 0;
   r = -1;
@@ -48,7 +52,19 @@ function longestPalindromeLength(s) {
   return maxLen;
 }
 
-function answer(lines) {
+function splitLines(text: string): string[] {
+  // The files end with LF (and may contain CRLF); split and drop the single
+  // empty trailing piece, then strip any trailing CR from each line.
+  let lines = text.split("\n");
+  if (lines.length > 0 && lines[lines.length - 1] === EMPTY_LINE) lines.pop();
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.endsWith("\r")) lines[i] = line.slice(0, -1);
+  }
+  return lines;
+}
+
+function answer(lines: string[]): string {
   const out = [];
   for (const line of lines) {
     out.push(String(longestPalindromeLength(line)));
@@ -56,14 +72,11 @@ function answer(lines) {
   return out.join("\n") + "\n";
 }
 
-function main() {
+function main(): void {
   for (const name of fs.readdirSync(IN_DIR)) {
     if (!name.endsWith(".in")) continue;
     const text = fs.readFileSync(`${IN_DIR}/${name}`, "utf8");
-    // The file ends with LF, so splitting leaves an empty trailing piece
-    // that is not a line; drop exactly that one.
-    let lines = text.split("\n");
-    if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+    const lines = splitLines(text);
     const outName = name.slice(0, -".in".length) + ".out";
     fs.writeFileSync(`${OUT_DIR}/${outName}`, answer(lines), "utf8");
   }
